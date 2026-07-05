@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#236b58">
+    <meta name="apple-mobile-web-app-title" content="Mana Foundry">
+    <title>Mana Foundry</title>
+    <link rel="stylesheet" href="styles.css?v=20260705-5">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Scryfall powered</p>
+          <h1>Mana Foundry</h1>
+        </div>
+        <div class="topbar-actions">
+          <label class="deck-name-label" for="deck-switcher">Library</label>
+          <select id="deck-switcher" aria-label="Choose deck"></select>
+          <button id="new-deck" class="secondary-button" type="button">New Deck</button>
+          <button id="delete-deck" class="ghost-button" type="button">Delete</button>
+          <label class="deck-name-label" for="deck-name">Name</label>
+          <input id="deck-name" type="text" value="Untitled Deck" autocomplete="off">
+          <button id="clear-deck" class="ghost-button" type="button">Clear</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="search-panel" aria-label="Card search">
+          <form id="search-form" class="search-form">
+            <div class="field-grid">
+              <label class="field">
+                <span>Name</span>
+                <input id="name-query" type="search" placeholder="Lightning Bolt" autocomplete="off">
+              </label>
+              <label class="field">
+                <span>Oracle text</span>
+                <input id="oracle-query" type="search" placeholder="Draw a card" autocomplete="off">
+              </label>
+            </div>
+
+            <div class="filter-block">
+              <div class="filter-heading">
+                <span>Colors</span>
+                <select id="color-mode" aria-label="Color matching">
+                  <option value="any">Any selected</option>
+                  <option value="exact">Exact combination</option>
+                  <option value="include">Includes selected</option>
+                  <option value="at-most">At most selected</option>
+                  <option value="colorless">Colorless</option>
+                </select>
+              </div>
+              <div class="mana-toggles" role="group" aria-label="Colors">
+                <button class="mana-toggle mana-w" type="button" data-color="W" aria-pressed="false">W</button>
+                <button class="mana-toggle mana-u" type="button" data-color="U" aria-pressed="false">U</button>
+                <button class="mana-toggle mana-b" type="button" data-color="B" aria-pressed="false">B</button>
+                <button class="mana-toggle mana-r" type="button" data-color="R" aria-pressed="false">R</button>
+                <button class="mana-toggle mana-g" type="button" data-color="G" aria-pressed="false">G</button>
+              </div>
+            </div>
+
+            <div class="field-grid compact type-filter-grid">
+              <label class="field">
+                <span>Supertype</span>
+                <select id="supertype-filter">
+                  <option value="">Any supertype</option>
+                  <option value="legendary">Legendary</option>
+                  <option value="basic">Basic</option>
+                  <option value="snow">Snow</option>
+                  <option value="world">World</option>
+                  <option value="ongoing">Ongoing</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Card type</span>
+                <select id="type-filter">
+                  <option value="">Any type</option>
+                  <option value="artifact">Artifact</option>
+                  <option value="battle">Battle</option>
+                  <option value="creature">Creature</option>
+                  <option value="enchantment">Enchantment</option>
+                  <option value="instant">Instant</option>
+                  <option value="land">Land</option>
+                  <option value="planeswalker">Planeswalker</option>
+                  <option value="sorcery">Sorcery</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Format</span>
+                <select id="format-filter">
+                  <option value="">Any format</option>
+                  <option value="standard">Standard</option>
+                  <option value="pioneer">Pioneer</option>
+                  <option value="modern">Modern</option>
+                  <option value="legacy">Legacy</option>
+                  <option value="vintage">Vintage</option>
+                  <option value="commander">Commander</option>
+                  <option value="pauper">Pauper</option>
+                  <option value="brawl">Brawl</option>
+                  <option value="historic">Historic</option>
+                  <option value="timeless">Timeless</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-grid mana-value-grid">
+              <label class="field">
+                <span>Mana value</span>
+                <select id="mana-value-mode">
+                  <option value="">Any mana value</option>
+                  <option value="=">Exactly</option>
+                  <option value="<=">At most</option>
+                  <option value=">=">At least</option>
+                  <option value="range">Range</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Value</span>
+                <input id="mana-value" type="number" min="0" max="20" step="1" inputmode="numeric" placeholder="3">
+              </label>
+              <label class="field mana-value-max-field">
+                <span>Max</span>
+                <input id="mana-value-max" type="number" min="0" max="20" step="1" inputmode="numeric" placeholder="5">
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button class="primary-button" type="submit">Search</button>
+              <button id="reset-search" class="ghost-button" type="button">Reset</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="results-area" aria-label="Search results">
+          <div class="results-toolbar">
+            <div>
+              <h2>Results</h2>
+              <p id="result-summary">Search by name, oracle text, or filters.</p>
+            </div>
+            <label class="field sort-field">
+              <span>Display</span>
+              <select id="display-mode">
+                <option value="curve">Mana value groups</option>
+                <option value="flat">Sorted list</option>
+              </select>
+            </label>
+          </div>
+          <div id="status" class="status" role="status" aria-live="polite"></div>
+          <div id="results" class="results-grid"></div>
+        </section>
+
+        <aside class="deck-panel" aria-label="Current deck">
+          <div class="deck-panel-header">
+            <div>
+              <h2>Deck</h2>
+              <p id="deck-summary">0 cards</p>
+            </div>
+            <button id="copy-deck" class="secondary-button" type="button">Copy List</button>
+          </div>
+
+          <div class="curve-box" aria-label="Mana curve">
+            <div class="curve-header">
+              <span>Mana curve</span>
+              <span id="average-mv">Avg 0.00</span>
+            </div>
+            <div id="mana-curve" class="mana-curve"></div>
+          </div>
+
+          <div class="deck-tabs" role="tablist" aria-label="Deck section">
+            <button class="deck-tab active" type="button" data-zone="main" role="tab" aria-selected="true">Main</button>
+            <button class="deck-tab" type="button" data-zone="sideboard" role="tab" aria-selected="false">Sideboard</button>
+          </div>
+          <div id="deck-list" class="deck-list"></div>
+          <textarea id="deck-export" readonly aria-label="Deck export"></textarea>
+        </aside>
+      </main>
+    </div>
+
+    <template id="card-template">
+      <article class="card-result">
+        <button class="image-button" type="button">
+          <img class="card-image" alt="">
+        </button>
+        <div class="card-info">
+          <div class="card-title-row">
+            <h3></h3>
+            <div class="mana-cost"></div>
+          </div>
+          <p class="type-line"></p>
+          <p class="oracle-text"></p>
+          <div class="card-footer">
+            <span class="legal-badge"></span>
+            <div class="add-actions">
+              <span class="result-count" aria-label="Copies in active deck">0 in deck</span>
+              <button class="secondary-button add-main" type="button">Main</button>
+              <button class="ghost-button add-side" type="button">Side</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </template>
+
+    <script src="app.js?v=20260705-5" defer></script>
+  </body>
+</html>
