@@ -1,8 +1,21 @@
 const SCRYFALL_SEARCH_URL = "https://api.scryfall.com/cards/search";
+const SCRYFALL_CARD_URL = "https://api.scryfall.com/cards";
 const MAX_PAGES = 4;
 const STORAGE_KEY = "mana-foundry.library";
 const LEGACY_DECK_KEY = "mtg-deck-builder.deck";
 const COLORS = ["W", "U", "B", "R", "G"];
+const CURVE_COLORS = ["W", "U", "B", "R", "G", "M", "C"];
+const TYPE_BUCKETS = [
+  { key: "lands", label: "Lands", pattern: /\bLand\b/ },
+  { key: "creatures", label: "Creatures", pattern: /\bCreature\b/ },
+  { key: "planeswalkers", label: "Planeswalkers", pattern: /\bPlaneswalker\b/ },
+  { key: "battles", label: "Battles", pattern: /\bBattle\b/ },
+  { key: "instants", label: "Instants", pattern: /\bInstant\b/ },
+  { key: "sorceries", label: "Sorceries", pattern: /\bSorcery\b/ },
+  { key: "artifacts", label: "Artifacts", pattern: /\bArtifact\b/ },
+  { key: "enchantments", label: "Enchantments", pattern: /\bEnchantment\b/ },
+  { key: "other", label: "Other", pattern: null }
+];
 const FORMAT_LABELS = {
   standard: "Standard",
   pioneer: "Pioneer",
@@ -22,7 +35,9 @@ const state = {
   decks: [],
   activeDeckId: "",
   activeZone: "main",
-  lastQuery: ""
+  lastQuery: "",
+  hydratingCards: new Set(),
+  imageLookupCards: new Set()
 };
 
 const els = {
@@ -47,7 +62,12 @@ const els = {
   deckName: document.querySelector("#deck-name"),
   clearDeck: document.querySelector("#clear-deck"),
   copyDeck: document.querySelector("#copy-deck"),
+  exportLibrary: document.querySelector("#export-library"),
+  importLibrary: document.querySelector("#import-library"),
+  importFile: document.querySelector("#import-file"),
   deckSummary: document.querySelector("#deck-summary"),
+  deckComposition: document.querySelector("#deck-composition"),
+  compositionSummary: document.querySelector("#composition-summary"),
   deckList: document.querySelector("#deck-list"),
   deckExport: document.querySelector("#deck-export"),
   manaCurve: document.querySelector("#mana-curve"),
@@ -187,6 +207,10 @@ els.copyDeck.addEventListener("click", async () => {
     setStatus("Deck list selected for copying.");
   }
 });
+
+els.exportLibrary.addEventListener("click", exportLibraryFile);
+els.importLibrary.addEventListener("click", () => els.importFile.click());
+els.importFile.addEventListener("change", importLibraryFile);
 
 document.querySelectorAll(".deck-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
@@ -391,17 +415,11 @@ function createCardNode(card) {
   updateResultCountNode(resultCount, card);
   renderManaCost(manaCost, getManaCost(card));
 
-  const imageUrl = getImageUrl(card, "small");
-  image.src = imageUrl || "";
-  image.alt = `${card.name} card image`;
-  if (!imageUrl) {
-    image.hidden = true;
-    imageButton.classList.add("no-image");
-  }
+  renderCardImages(imageButton, image, card);
 
   imageButton.addEventListener("click", () => {
-    const previewUrl = getImageUrl(card, "normal") || getImageUrl(card, "large");
-    if (previewUrl) openPreview(previewUrl, card.name);
+    const previewUrls = getImageUrls(card, "normal");
+    if (previewUrls.length) openPreview(previewUrls, card.name);
   });
   addMain.addEventListener("click", () => addCardToDeck(card, "main"));
   addSide.addEventListener("click", () => addCardToDeck(card, "sideboard"));
@@ -426,9 +444,58 @@ function getManaCost(card) {
 }
 
 function getImageUrl(card, size) {
-  if (card.image_uris?.[size]) return card.image_uris[size];
-  if (card.card_faces?.[0]?.image_uris?.[size]) return card.card_faces[0].image_uris[size];
-  return "";
+  return getImageUrls(card, size)[0] || "";
+}
+
+function getImageUrls(card, size) {
+  const urls = [];
+  if (card.image_uris?.[size]) urls.push(card.image_uris[size]);
+  if (card.card_faces) {
+    card.card_faces.forEach((face) => {
+      if (face.image_uris?.[size]) urls.push(face.image_uris[size]);
+    });
+  }
+  return [...new Set(urls)];
+}
+
+function getEntryImageUrls(entry, size) {
+  return normalizeImageList(entry.imageUris?.[size]);
+}
+
+function normalizeImageList(value) {
+  if (Array.isArray(value)) return value.filter(Boolean).map(String);
+  if (typeof value === "string" && value.trim()) return [value];
+  return [];
+}
+
+function normalizeImageUris(imageUris = {}) {
+  return {
+    small: normalizeImageList(imageUris.small),
+    normal: normalizeImageList(imageUris.normal)
+  };
+}
+
+function renderCardImages(button, originalImage, card) {
+  const urls = getImageUrls(card, "small");
+  button.innerHTML = "";
+  button.classList.toggle("dual-card", urls.length > 1);
+  button.closest(".card-result").classList.toggle("double-faced", urls.length > 1);
+
+  if (!urls.length) {
+    originalImage.hidden = true;
+    button.classList.add("no-image");
+    button.append(originalImage);
+    return;
+  }
+
+  urls.forEach((url, index) => {
+    const image = index === 0 ? originalImage : document.createElement("img");
+    image.className = "card-image";
+    image.src = url;
+    image.alt = urls.length > 1 ? `${card.name} face ${index + 1}` : `${card.name} card image`;
+    image.hidden = false;
+    button.append(image);
+  });
 }
 
 function getLegalityLabel(card) {
@@ -469,7 +536,11 @@ function addCardToDeck(card, zone) {
       cmc: Number.isFinite(card.cmc) ? card.cmc : 0,
       typeLine: card.type_line || "",
       colors: card.color_identity || [],
-      manaCost: getManaCost(card)
+      manaCost: getManaCost(card),
+      imageUris: {
+        small: getImageUrls(card, "small"),
+        normal: getImageUrls(card, "normal")
+      }
     };
   }
   zoneData[card.id].count += 1;
@@ -508,6 +579,7 @@ function renderDeck() {
   els.deckSummary.textContent = `${mainCount} main, ${sideCount} side`;
   els.deckExport.value = buildExportText();
   renderDeckSwitcher();
+  renderDeckComposition(mainEntries, sideEntries);
   renderManaCurve(mainEntries);
   renderDeckList();
   updateVisibleResultCounts();
@@ -565,29 +637,42 @@ function renderDeckList() {
 
 function renderManaCurve(entries) {
   els.manaCurve.innerHTML = "";
-  const buckets = Array.from({ length: 8 }, () => 0);
+  const buckets = Array.from({ length: 8 }, () => ({
+    total: 0,
+    colors: Object.fromEntries(CURVE_COLORS.map((color) => [color, 0]))
+  }));
   let totalCmc = 0;
   let totalCards = 0;
 
   entries.forEach((entry) => {
     const bucket = Math.min(Math.max(Math.floor(entry.cmc), 0), 7);
-    buckets[bucket] += entry.count;
+    const curveColor = getCurveColor(entry.colors);
+    buckets[bucket].total += entry.count;
+    buckets[bucket].colors[curveColor] += entry.count;
     totalCmc += entry.cmc * entry.count;
     totalCards += entry.count;
   });
 
-  const max = Math.max(...buckets, 1);
-  buckets.forEach((count, index) => {
+  const max = Math.max(...buckets.map((bucket) => bucket.total), 1);
+  buckets.forEach((bucket, index) => {
     const column = document.createElement("div");
     column.className = "curve-column";
 
     const bar = document.createElement("div");
     bar.className = "curve-bar";
-    bar.style.height = `${Math.max(3, (count / max) * 56)}px`;
+    bar.style.height = `${Math.max(3, (bucket.total / max) * 56)}px`;
+    CURVE_COLORS.forEach((color) => {
+      const count = bucket.colors[color];
+      if (!count) return;
+      const segment = document.createElement("span");
+      segment.className = `curve-segment curve-${color}`;
+      segment.style.flex = String(count);
+      bar.append(segment);
+    });
 
     const countLabel = document.createElement("div");
     countLabel.className = "curve-count";
-    countLabel.textContent = count;
+    countLabel.textContent = bucket.total;
 
     const label = document.createElement("div");
     label.className = "curve-label";
@@ -599,6 +684,160 @@ function renderManaCurve(entries) {
 
   const average = totalCards ? totalCmc / totalCards : 0;
   els.averageMv.textContent = `Avg ${average.toFixed(2)}`;
+}
+
+function getCurveColor(colors = []) {
+  if (!colors.length) return "C";
+  if (colors.length > 1) return "M";
+  return colors[0];
+}
+
+function renderDeckComposition(mainEntries, sideEntries) {
+  els.deckComposition.innerHTML = "";
+  const mainCount = countEntries(mainEntries);
+  const sideCount = countEntries(sideEntries);
+  els.compositionSummary.textContent = `${mainCount} main, ${sideCount} side`;
+
+  if (!mainEntries.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state compact-empty";
+    empty.textContent = "Main deck is empty.";
+    els.deckComposition.append(empty);
+    return;
+  }
+
+  const openAllGroups = mainEntries.length <= 12;
+  const groups = TYPE_BUCKETS.map((bucket) => ({ ...bucket, entries: [], count: 0 }));
+  mainEntries.forEach((entry) => {
+    const group = groups.find((bucket) => bucket.pattern?.test(entry.typeLine)) || groups.find((bucket) => bucket.key === "other");
+    group.entries.push(entry);
+    group.count += entry.count;
+  });
+
+  groups
+    .filter((group) => group.count > 0)
+    .forEach((group) => {
+      const details = document.createElement("details");
+      details.className = "composition-group";
+      details.open = openAllGroups || ["lands", "creatures"].includes(group.key);
+
+      const summary = document.createElement("summary");
+      summary.innerHTML = `<span>${group.label}</span><strong>${group.count}</strong>`;
+      details.append(summary);
+
+      const cards = document.createElement("div");
+      cards.className = "composition-cards";
+      group.entries.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "composition-card-row";
+        row.append(createCompositionPreview(entry));
+
+        const detailsWrap = document.createElement("div");
+        detailsWrap.className = "composition-card-details";
+
+        const name = document.createElement("span");
+        name.textContent = `${entry.count} ${entry.name}`;
+
+        const meta = document.createElement("small");
+        meta.textContent = `MV ${getManaValueBucket(entry.cmc)} ${entry.typeLine || ""}`.trim();
+
+        detailsWrap.append(name, meta);
+        row.append(detailsWrap);
+        cards.append(row);
+
+        if (!getEntryImageUrls(entry, "small").length) {
+          hydrateDeckEntryImages(entry);
+        }
+      });
+      details.append(cards);
+      els.deckComposition.append(details);
+    });
+}
+
+function createCompositionPreview(entry) {
+  const smallUrls = getEntryImageUrls(entry, "small");
+  const previewUrls = getEntryImageUrls(entry, "normal");
+  const imageUrls = previewUrls.length ? previewUrls : smallUrls;
+  const button = document.createElement("button");
+  button.className = "composition-card-preview";
+  button.type = "button";
+  button.classList.toggle("dual-entry", smallUrls.length > 1);
+  button.setAttribute("aria-label", smallUrls.length ? `Preview ${entry.name}` : `${entry.name} image loading`);
+
+  if (!smallUrls.length) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "composition-card-placeholder";
+    placeholder.textContent = getCardInitials(entry.name);
+    button.append(placeholder);
+  } else {
+    smallUrls.slice(0, 2).forEach((url, index) => {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = smallUrls.length > 1 ? `${entry.name} face ${index + 1}` : `${entry.name} card image`;
+      button.append(image);
+    });
+  }
+
+  button.addEventListener("click", () => {
+    if (imageUrls.length) {
+      openPreview(imageUrls, entry.name);
+      return;
+    }
+    setStatus("Card images are still loading.");
+  });
+
+  return button;
+}
+
+function getCardInitials(name = "") {
+  return name
+    .replace(/\/\/.*/, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() || "")
+    .join("");
+}
+
+async function hydrateDeckEntryImages(entry) {
+  if (!entry?.id || state.hydratingCards.has(entry.id) || state.imageLookupCards.has(entry.id)) return;
+
+  state.hydratingCards.add(entry.id);
+  try {
+    const response = await fetch(`${SCRYFALL_CARD_URL}/${encodeURIComponent(entry.id)}`, {
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) throw new Error("Could not load card images.");
+    const card = await response.json();
+    updateDeckEntriesFromCard(card);
+    saveLibrary();
+    renderDeck();
+  } catch {
+    // Older saved entries can keep using placeholders when the image lookup is unavailable.
+  } finally {
+    state.hydratingCards.delete(entry.id);
+    state.imageLookupCards.add(entry.id);
+  }
+}
+
+function updateDeckEntriesFromCard(card) {
+  const updates = {
+    cmc: Number.isFinite(card.cmc) ? card.cmc : 0,
+    typeLine: card.type_line || "",
+    colors: card.color_identity || [],
+    manaCost: getManaCost(card),
+    imageUris: {
+      small: getImageUrls(card, "small"),
+      normal: getImageUrls(card, "normal")
+    }
+  };
+
+  state.decks.forEach((deck) => {
+    ["main", "sideboard"].forEach((zone) => {
+      if (!deck[zone]?.[card.id]) return;
+      Object.assign(deck[zone][card.id], updates);
+    });
+  });
 }
 
 function buildExportText() {
@@ -723,8 +962,38 @@ function normalizeDeck(deck) {
   return {
     id: deck.id || createId(),
     name: deck.name || "Untitled Deck",
-    main: deck.main && typeof deck.main === "object" ? deck.main : {},
-    sideboard: deck.sideboard && typeof deck.sideboard === "object" ? deck.sideboard : {}
+    main: normalizeDeckEntries(deck.main),
+    sideboard: normalizeDeckEntries(deck.sideboard)
+  };
+}
+
+function normalizeDeckEntries(entries) {
+  if (!entries || typeof entries !== "object") return {};
+
+  return Object.entries(entries).reduce((normalized, [fallbackId, entry]) => {
+    const nextEntry = normalizeDeckEntry(entry, fallbackId);
+    if (nextEntry) normalized[nextEntry.id] = nextEntry;
+    return normalized;
+  }, {});
+}
+
+function normalizeDeckEntry(entry, fallbackId) {
+  if (!entry || typeof entry !== "object") return null;
+
+  const count = Math.floor(Number(entry.count) || 0);
+  const cmc = Number(entry.cmc);
+  const id = entry.id || fallbackId;
+  if (!id || !entry.name || count <= 0) return null;
+
+  return {
+    id,
+    name: String(entry.name),
+    count,
+    cmc: Number.isFinite(cmc) ? cmc : 0,
+    typeLine: entry.typeLine || "",
+    colors: Array.isArray(entry.colors) ? entry.colors : [],
+    manaCost: entry.manaCost || "",
+    imageUris: normalizeImageUris(entry.imageUris)
   };
 }
 
@@ -759,7 +1028,54 @@ function saveLibrary() {
   }));
 }
 
-function openPreview(imageUrl, name) {
+function exportLibraryFile() {
+  const payload = {
+    app: "Mana Foundry",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    activeDeckId: state.activeDeckId,
+    decks: state.decks.map(normalizeDeck).filter(Boolean)
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const date = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `mana-foundry-decks-${date}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  setStatus("Deck library backup created.");
+}
+
+async function importLibraryFile(event) {
+  const [file] = event.target.files;
+  event.target.value = "";
+  if (!file) return;
+
+  try {
+    const imported = JSON.parse(await file.text());
+    const decks = Array.isArray(imported.decks) ? imported.decks.map(normalizeDeck).filter(Boolean) : [];
+    if (!decks.length) throw new Error("No decks were found in that file.");
+    const shouldImport = window.confirm("Importing this file will replace the current deck library.");
+    if (!shouldImport) return;
+
+    state.decks = decks;
+    state.activeDeckId = decks.some((deck) => deck.id === imported.activeDeckId) ? imported.activeDeckId : decks[0].id;
+    state.activeZone = "main";
+    saveLibrary();
+    renderDeck();
+    setStatus("Deck library imported.");
+  } catch (error) {
+    setStatus(error.message || "Could not import that file.", true);
+  }
+}
+
+function openPreview(imageUrls, name) {
+  const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls].filter(Boolean);
+  if (!urls.length) return;
+
   let backdrop = document.querySelector(".modal-backdrop");
   if (!backdrop) {
     backdrop = document.createElement("div");
@@ -767,7 +1083,7 @@ function openPreview(imageUrl, name) {
     backdrop.innerHTML = `
       <div class="preview-modal" role="dialog" aria-modal="true">
         <button class="ghost-button" type="button">Close</button>
-        <img alt="">
+        <div class="preview-images"></div>
       </div>
     `;
     document.body.append(backdrop);
@@ -781,9 +1097,14 @@ function openPreview(imageUrl, name) {
     });
   }
 
-  const image = backdrop.querySelector("img");
-  image.src = imageUrl;
-  image.alt = `${name} card preview`;
+  const container = backdrop.querySelector(".preview-images");
+  container.innerHTML = "";
+  urls.forEach((url, index) => {
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = urls.length > 1 ? `${name} face ${index + 1} preview` : `${name} card preview`;
+    container.append(image);
+  });
   backdrop.classList.add("open");
 }
 

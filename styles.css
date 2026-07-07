@@ -117,7 +117,7 @@ h2 {
   align-items: start;
   display: grid;
   gap: 18px;
-  grid-template-columns: minmax(260px, 340px) minmax(420px, 1fr) minmax(300px, 390px);
+  grid-template-columns: minmax(260px, 340px) minmax(420px, 1fr);
   margin: 0 auto;
   max-width: 1540px;
 }
@@ -131,8 +131,7 @@ h2 {
   box-shadow: var(--shadow);
 }
 
-.search-panel,
-.deck-panel {
+.search-panel {
   position: sticky;
   top: 18px;
 }
@@ -392,6 +391,10 @@ textarea:focus {
   padding: 10px;
 }
 
+.card-result.double-faced {
+  grid-template-columns: 190px minmax(0, 1fr);
+}
+
 .image-button {
   background: transparent;
   border: 0;
@@ -401,6 +404,13 @@ textarea:focus {
   padding: 0;
 }
 
+.image-button.dual-card {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 190px;
+}
+
 .card-image {
   background: #d8dcd1;
   border-radius: 6px;
@@ -408,6 +418,11 @@ textarea:focus {
   height: 132px;
   object-fit: cover;
   width: 94px;
+}
+
+.dual-card .card-image {
+  height: 132px;
+  width: 92px;
 }
 
 .card-info {
@@ -538,25 +553,200 @@ textarea:focus {
 .deck-panel {
   display: grid;
   gap: 14px;
-  max-height: calc(100vh - 36px);
-  overflow: auto;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(260px, 0.85fr) minmax(320px, 1.1fr);
+  max-height: none;
+  overflow: visible;
   padding: 16px;
+  position: static;
 }
 
 .deck-panel-header {
   gap: 12px;
+  grid-column: 1 / -1;
   justify-content: space-between;
 }
 
-.curve-box {
+.deck-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.composition-box,
+.curve-box,
+.deck-cards-box {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 12px;
 }
 
+.composition-box,
+.deck-cards-box {
+  display: grid;
+  gap: 10px;
+}
+
 .curve-header {
   justify-content: space-between;
   margin-bottom: 10px;
+}
+
+.composition-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.composition-header span {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.deck-composition {
+  display: grid;
+  gap: 8px;
+}
+
+.composition-group {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.composition-group summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.86rem;
+  font-weight: 850;
+  justify-content: space-between;
+  list-style: none;
+  padding: 9px 10px;
+}
+
+.composition-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.composition-group summary::before {
+  color: var(--muted);
+  content: "+";
+  font-weight: 900;
+  margin-right: 8px;
+}
+
+.composition-group[open] summary::before {
+  content: "-";
+}
+
+.composition-group summary span {
+  flex: 1;
+}
+
+.composition-group summary strong {
+  background: #f2f4ed;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  min-width: 34px;
+  padding: 3px 8px;
+  text-align: center;
+}
+
+.composition-cards {
+  border-top: 1px solid var(--line);
+  display: grid;
+}
+
+.composition-card-row {
+  align-items: start;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 8px 10px;
+}
+
+.composition-card-row + .composition-card-row {
+  border-top: 1px solid #edf0e8;
+}
+
+.composition-card-row:hover {
+  background: #fbfcf8;
+}
+
+.composition-card-preview {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  display: flex;
+  gap: 4px;
+  min-height: 58px;
+  padding: 0;
+}
+
+.composition-card-preview:focus-visible {
+  outline: 3px solid rgba(35, 107, 88, 0.22);
+  outline-offset: 3px;
+}
+
+.composition-card-preview img,
+.composition-card-placeholder {
+  background: #d8dcd1;
+  border: 1px solid #c9cebf;
+  border-radius: 5px;
+  box-shadow: 0 5px 14px rgba(25, 28, 20, 0.12);
+  display: block;
+  height: 58px;
+  object-fit: cover;
+  overflow: hidden;
+  width: 42px;
+}
+
+.composition-card-preview.dual-entry img {
+  width: 40px;
+}
+
+.composition-card-placeholder {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 900;
+  justify-content: center;
+  text-align: center;
+}
+
+.composition-card-details {
+  align-self: center;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.composition-card-details span {
+  font-size: 0.82rem;
+  font-weight: 750;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composition-card-details small {
+  display: -webkit-box;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .mana-curve {
@@ -578,10 +768,45 @@ textarea:focus {
 
 .curve-bar {
   align-self: end;
-  background: linear-gradient(180deg, #8b2f42, #236b58);
+  background: #e6e8df;
   border-radius: 5px 5px 2px 2px;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
   min-height: 3px;
   width: 100%;
+}
+
+.curve-segment {
+  min-height: 2px;
+}
+
+.curve-W {
+  background: #f4edcf;
+}
+
+.curve-U {
+  background: #7dbed5;
+}
+
+.curve-B {
+  background: #5f5962;
+}
+
+.curve-R {
+  background: #db7d5b;
+}
+
+.curve-G {
+  background: #76b978;
+}
+
+.curve-M {
+  background: #d1aa45;
+}
+
+.curve-C {
+  background: #aeb6a5;
 }
 
 .curve-count,
@@ -727,6 +952,18 @@ textarea:focus {
   max-width: 100%;
 }
 
+.preview-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.preview-images img {
+  max-height: 74vh;
+  width: min(100%, 340px);
+}
+
 .preview-modal .ghost-button {
   justify-self: end;
 }
@@ -737,9 +974,11 @@ textarea:focus {
   }
 
   .deck-panel {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .deck-cards-box {
     grid-column: 1 / -1;
-    max-height: none;
-    position: static;
   }
 }
 
@@ -852,5 +1091,37 @@ textarea:focus {
   .deck-panel-header {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .deck-panel-actions {
+    justify-content: stretch;
+  }
+
+  .deck-panel-actions button {
+    flex: 1;
+  }
+
+  .deck-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .deck-cards-box {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .card-result.double-faced {
+    grid-template-columns: 1fr;
+  }
+
+  .image-button.dual-card {
+    display: flex;
+    width: 100%;
+  }
+
+  .dual-card .card-image {
+    height: auto;
+    width: min(48%, 104px);
   }
 }

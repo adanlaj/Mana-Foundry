@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#236b58">
     <meta name="apple-mobile-web-app-title" content="Mana Foundry">
     <title>Mana Foundry</title>
-    <link rel="stylesheet" href="styles.css?v=20260705-5">
+    <link rel="stylesheet" href="styles.css?v=20260707-2">
   </head>
   <body>
     <div class="app-shell">
@@ -27,6 +27,46 @@
       </header>
 
       <main class="workspace">
+        <aside class="deck-panel" aria-label="Current deck">
+          <div class="deck-panel-header">
+            <div>
+              <h2>Deck</h2>
+              <p id="deck-summary">0 cards</p>
+            </div>
+            <div class="deck-panel-actions">
+              <button id="copy-deck" class="secondary-button" type="button">Copy List</button>
+              <button id="export-library" class="ghost-button" type="button">Backup</button>
+              <button id="import-library" class="ghost-button" type="button">Import</button>
+              <input id="import-file" type="file" accept="application/json,.json" hidden>
+            </div>
+          </div>
+
+          <div class="composition-box" aria-label="Deck composition">
+            <div class="composition-header">
+              <span>Deck composition</span>
+              <span id="composition-summary">0 main</span>
+            </div>
+            <div id="deck-composition" class="deck-composition"></div>
+          </div>
+
+          <div class="curve-box" aria-label="Mana curve">
+            <div class="curve-header">
+              <span>Mana curve</span>
+              <span id="average-mv">Avg 0.00</span>
+            </div>
+            <div id="mana-curve" class="mana-curve"></div>
+          </div>
+
+          <div class="deck-cards-box">
+            <div class="deck-tabs" role="tablist" aria-label="Deck section">
+              <button class="deck-tab active" type="button" data-zone="main" role="tab" aria-selected="true">Main</button>
+              <button class="deck-tab" type="button" data-zone="sideboard" role="tab" aria-selected="false">Sideboard</button>
+            </div>
+            <div id="deck-list" class="deck-list"></div>
+            <textarea id="deck-export" readonly aria-label="Deck export"></textarea>
+          </div>
+        </aside>
+
         <section class="search-panel" aria-label="Card search">
           <form id="search-form" class="search-form">
             <div class="field-grid">
@@ -150,30 +190,6 @@
           <div id="results" class="results-grid"></div>
         </section>
 
-        <aside class="deck-panel" aria-label="Current deck">
-          <div class="deck-panel-header">
-            <div>
-              <h2>Deck</h2>
-              <p id="deck-summary">0 cards</p>
-            </div>
-            <button id="copy-deck" class="secondary-button" type="button">Copy List</button>
-          </div>
-
-          <div class="curve-box" aria-label="Mana curve">
-            <div class="curve-header">
-              <span>Mana curve</span>
-              <span id="average-mv">Avg 0.00</span>
-            </div>
-            <div id="mana-curve" class="mana-curve"></div>
-          </div>
-
-          <div class="deck-tabs" role="tablist" aria-label="Deck section">
-            <button class="deck-tab active" type="button" data-zone="main" role="tab" aria-selected="true">Main</button>
-            <button class="deck-tab" type="button" data-zone="sideboard" role="tab" aria-selected="false">Sideboard</button>
-          </div>
-          <div id="deck-list" class="deck-list"></div>
-          <textarea id="deck-export" readonly aria-label="Deck export"></textarea>
-        </aside>
       </main>
     </div>
 
@@ -201,6 +217,6 @@
       </article>
     </template>
 
-    <script src="app.js?v=20260705-5" defer></script>
+    <script src="app.js?v=20260707-2" defer></script>
   </body>
 </html>
